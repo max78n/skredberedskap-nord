@@ -415,7 +415,7 @@ function brief(data, ana, opt) {
     L.push('');
   }
   const met = data.met.filter(v => v.land);
-  L.push(`MET farevarsler land i Nord: ${met.length ? met.map(v => `${v.hendelse} ${v.farge} (${v.omrade})`).join('; ') : 'ingen'}.`);
+  L.push(data.metHist ? 'MET farevarsler: ikke tilgjengelige for historisk dato.' : `MET farevarsler land i Nord: ${met.length ? met.map(v => `${v.hendelse} ${v.farge} (${v.omrade})`).join('; ') : 'ingen'}.`);
   const top = data.punkt.filter(p => p.dogn && p.dogn[1]).sort((a, b) => b.dogn[1].rr - a.dogn[1].rr).slice(0, 3);
   if (top.length) L.push('Mest nedbør i morgen: ' + top.map(p => `${p.navn} ${p.dogn[1].rr} mm (${p.dogn[1].sno} som snø), maks ${p.dogn[1].ff} m/s ${p.dogn[1].dd}`).join('; ') + '.');
   if (Object.keys(data.feil).length) L.push('', 'Feil ved henting: ' + Object.entries(data.feil).map(([k, v]) => k + ': ' + v).join('; '));

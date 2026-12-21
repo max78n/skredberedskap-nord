@@ -1020,11 +1020,15 @@ async function oppdater(){
   b.disabled=false;b.textContent='Oppdater'}
 $('btnOppdater').onclick=oppdater;$('dato').onchange=oppdater;
 
-function bruk(d,kilde){DATA=d;KILDE=kilde;ANA=L.analyser(d);VEG=L.vegnett(d,GRUNNLAG);HO=L.hoyde(d,HOYDE);
+function bruk(d,kilde){
+  /* MET gir bare gjeldende farevarsler (ingen historikk): på tidligere dato vises ingen, og nivåforslag bruker dem ikke */
+  const hist=$('dato').value<L.osloDato(new Date());
+  if(hist&&d.met&&d.met.length)d=Object.assign({},d,{met:[]});
+  d.metHist=hist;DATA=d;KILDE=kilde;ANA=L.analyser(d);VEG=L.vegnett(d,GRUNNLAG);HO=L.hoyde(d,HOYDE);
   const k=['sno','jord','flom','met','punkt'],navn={sno:'Snøskred',jord:'Jordskred',flom:'Flom',met:'MET-varsler',punkt:'Prognose'};
   $('status').innerHTML=`<span class="${kilde==='live'?'ok':'inne'}">${kilde==='live'?'Live':'Data'} – hentet ${new Date(d.hentet).toLocaleString('nb-NO',{timeZone:'Europe/Oslo',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</span>`+
     k.map(x=>`<span class="${d.feil[x]?'feil':'ok'}" title="${esc(d.feil[x]||'')}">${d.feil[x]?'✗':'✓'} ${navn[x]}</span>`).join('');
-  if(kilde==='live'&&$('dato').value!==L.osloDato(new Date()))$('status').innerHTML+=' <span class="inne">Historisk dato: prognose og MET-varsler er likevel dagens.</span>';
+  if(kilde==='live'&&$('dato').value!==L.osloDato(new Date()))$('status').innerHTML+=' <span class="inne">Historisk dato: MET-farevarsler er ikke tilgjengelige og vises ikke. Prognosen er likevel dagens.</span>';
   tegnNiva();tegnVeg();tegnSno();tegnJordFlom();tegnMet();tegnProg();tegnKart();if(typeof tVis==='function')tVis();tegnStart();fyllDagValg()}
 
 /* ---------- visning ---------- */
@@ -1059,7 +1063,7 @@ function tegnBrief(){
     feil.length?['feil','Feil: '+feil.map(k=>FN[k]||k).join(', ')]:['ok','Alle kilder hentet'],
     DATA.feil.sno?['feil','Snøskredvarsel ikke hentet']:snoPub?['ok',`Snøskredvarsel: ${snoPub} av ${snoReg.length} regioner`]:['inne','Snøskredvarsel: ikke publisert for Nord'],
     ['',`Jordskred maks ${L.NIVA[maksJF('jord')].toLowerCase()} · flom maks ${L.NIVA[maksJF('flom')].toLowerCase()}`],
-    [metL?'inne':'',`MET farevarsler land: ${metL}`],
+    [metL||DATA.metHist?'inne':'',DATA.metHist?'MET farevarsler: ikke tilgjengelig for historisk dato':`MET farevarsler land: ${metL}`],
     [KILDE==='live'?'ok':'',KILDE==='live'?'Live':'Innebygd data']
   ].map(([k,t])=>`<span class="${k}">${esc(t)}</span>`).join('');
   let h=mgl.length?`<div class="bmangel"><b>Snøskredvarsel mangler i dag</b> for ${mgl.map(f=>f.navn).join(', ')} – ingen forslag til aktsomhetsnivå.</div>`:'';
@@ -1082,7 +1086,7 @@ function tegnBrief(){
   ho=`<div class="bk hoy"><h3>Vegnett og høyde <a href="#prognose">detaljer</a></h3>${ho}</div>`;
   // 4 MET
   const met=DATA.met.filter(v=>v.land);const ord={red:0,orange:1,yellow:2};met.sort((a,b)=>(ord[a.farge]??3)-(ord[b.farge]??3));
-  const metH=`<div class="bk met"><h3>MET farevarsler land <span class="note">${met.length}</span></h3>${DATA.feil.met?`<p class="feil">${esc(DATA.feil.met)}</p>`:met.length?met.map(v=>`<div class="mvarsel"><span class="chip" style="background:${FARGE[v.farge]||'#ccc'}"></span><div><b>${esc(v.hendelse)}</b> – ${esc(v.omrade)}${v.slutt?`<div class="note">til ${esc(new Date(v.slutt).toLocaleString('nb-NO',{timeZone:'Europe/Oslo',weekday:'short',hour:'2-digit',minute:'2-digit'}))}</div>`:''}</div></div>`).join(''):'<p class="ok" style="margin:0">Ingen gjeldende farevarsler for land i Nord.</p>'}</div>`;
+  const metH=`<div class="bk met"><h3>MET farevarsler land <span class="note">${met.length}</span></h3>${DATA.feil.met?`<p class="feil">${esc(DATA.feil.met)}</p>`:DATA.metHist?'<p class="note" style="margin:0">Historiske MET-farevarsler er ikke tilgjengelige for valgt dato.</p>':met.length?met.map(v=>`<div class="mvarsel"><span class="chip" style="background:${FARGE[v.farge]||'#ccc'}"></span><div><b>${esc(v.hendelse)}</b> – ${esc(v.omrade)}${v.slutt?`<div class="note">til ${esc(new Date(v.slutt).toLocaleString('nb-NO',{timeZone:'Europe/Oslo',weekday:'short',hour:'2-digit',minute:'2-digit'}))}</div>`:''}</div></div>`).join(''):'<p class="ok" style="margin:0">Ingen gjeldende farevarsler for land i Nord.</p>'}</div>`;
   h+=`<div class="bgrid">${niv}${veg}${ho}${metH}</div>`;
   // nedbør i morgen + grunnlag per fylke
   const top=DATA.punkt.filter(p=>p.dogn&&p.dogn[1]).sort((a,b)=>b.dogn[1].rr-a.dogn[1].rr).slice(0,3);
@@ -1124,6 +1128,7 @@ function tegnJordFlom(){
   $('jordFlom').innerHTML=h}
 const FARGE={yellow:'#f2cf00',orange:'#ec7a08',red:'#d0202e'};
 function tegnMet(){
+  if(DATA.metHist){$('metListe').innerHTML='<p class="note">Historiske MET-farevarsler er ikke tilgjengelige for valgt dato (MET publiserer bare gjeldende varsler). Dagens varsler vises ikke.</p>';return}
   if(DATA.feil.met){$('metListe').innerHTML=`<p class="feil">${esc(DATA.feil.met)}</p>`;return}
   const vis=DATA.met.filter(v=>v.land||$('visMarine').checked);
   $('metListe').innerHTML=vis.length?vis.map(v=>`<div class="obs"><span class="chip" style="background:${FARGE[v.farge]||'#ccc'}">${esc(v.farge)}</span> <b>${esc(v.hendelse)}</b> – ${esc(v.omrade)} ${v.land?'':'<span class="note">(marin)</span>'}<br>${esc(v.beskrivelse)}<br><span class="note">${esc(v.tittel)}</span></div>`).join(''):'<p class="note">Ingen gjeldende farevarsler for land i Nord.</p>'}
